@@ -70,7 +70,30 @@ const state={client:null,user:null,profile:null,access:[],directory:[],announcem
 const db=()=>state.client;
 const developer=()=>state.profile?.role==="developer";
 const permitted=id=>!state.access.some(a=>a.app_id===id&&!a.enabled);
-const launcherKey=()=> "orvexalia-hidden-"+(state.user?.id||"guest");function hiddenApps(){try{return new Set(JSON.parse(localStorage.getItem(launcherKey())||"[]"))}catch{return new Set()}}function installed(id){return ["appstore","settings","security"].includes(id)||!hiddenApps().has(id)}function setInstalled(id,value){if(["appstore","settings","security"].includes(id))return;const h=hiddenApps();if(value)h.delete(id);else h.add(id);localStorage.setItem(launcherKey(),JSON.stringify([...h]));nav()}
+const launcherKey=()=> "orvexalia-hidden-"+(state.user?.id||"guest");
+const launcherFallback=new Map();
+function hiddenApps(){
+  const key=launcherKey();
+  if(launcherFallback.has(key))return new Set(launcherFallback.get(key));
+  try{
+    const saved=JSON.parse(localStorage.getItem(key)||"[]");
+    return new Set(Array.isArray(saved)?saved.filter(id=>typeof id==="string"):[]);
+  }catch{return new Set()}
+}
+function installed(id){return ["appstore","settings","security"].includes(id)||!hiddenApps().has(id)}
+function setInstalled(id,value){
+  if(["appstore","settings","security"].includes(id))return;
+  const key=launcherKey(),h=hiddenApps();
+  if(value)h.delete(id);else h.add(id);
+  try{
+    localStorage.setItem(key,JSON.stringify([...h]));
+    launcherFallback.delete(key);
+  }catch{
+    launcherFallback.set(key,h);
+    toast("Browser storage is unavailable. This launcher change lasts until you reload.",true);
+  }
+  nav();
+}
 
 const checked=async promise=>{const r=await promise;if(r.error)throw new Error(r.error.message);return r.data};
 const date=v=>v?new Date(v).toLocaleString():"";
